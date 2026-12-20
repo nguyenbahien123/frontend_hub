@@ -1,0 +1,179 @@
+<app-breadcrumb [items]="[{ label: 'Ký số' }, { label: 'Ký dữ liệu hash' }]" />
+
+<div class="row g-4 align-items-start">
+  <!-- ============ Dữ liệu cần ký ============ -->
+  <div class="col-xl-7">
+    <section class="rs-card mb-0">
+      <div class="rs-card-head">
+        <div>
+          <h1>Dữ liệu cần ký</h1>
+          <div class="sub">Giá trị băm (hash, Base64) của từng tài liệu do hệ thống của bạn tính sẵn.</div>
+        </div>
+        @if (!busy()) {
+          <button type="button" class="btn btn-default btn-sm" (click)="addDoc()"><app-icon name="plus" [size]="16" /> Thêm tài liệu</button>
+        }
+      </div>
+
+      <div class="d-flex flex-column gap-3">
+        @for (d of docs(); track d.key; let i = $index) {
+          <div class="doc-item">
+            <div class="doc-head">
+              <span>Tài liệu {{ i + 1 }}</span>
+              @if (docs().length > 1 && !busy()) {
+                <button type="button" class="icon-btn sm danger" (click)="removeDoc(d.key)" aria-label="Xoá tài liệu"><app-icon name="trash" [size]="15" /></button>
+              }
+            </div>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label" [for]="'doc-' + d.key">Mã tài liệu <span class="req">*</span></label>
+                <input [id]="'doc-' + d.key" class="form-control" [class.is-invalid]="submitted() && !d.doc_id.trim()" [(ngModel)]="d.doc_id" [disabled]="busy()" placeholder="HD-000123" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" [for]="'ft-' + d.key">Loại tệp</label>
+                <input [id]="'ft-' + d.key" class="form-control" [(ngModel)]="d.file_type" [disabled]="busy()" placeholder="Ví dụ: XML" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label" [for]="'st-' + d.key">Kiểu ký</label>
+                <input [id]="'st-' + d.key" class="form-control" [(ngModel)]="d.sign_type" [disabled]="busy()" placeholder="Ví dụ: XMLDSIG" />
+              </div>
+              <div class="col-12">
+                <label class="form-label" [for]="'data-' + d.key">Dữ liệu cần ký <span class="req">*</span></label>
+                <textarea [id]="'data-' + d.key" rows="2" class="form-control code" [class.is-invalid]="submitted() && !d.data_to_be_signed.trim()" [(ngModel)]="d.data_to_be_signed" [disabled]="busy()" placeholder="Chuỗi hash dạng Base64"></textarea>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+      @if (submitted() && duplicateIds()) {
+        <div class="invalid-msg mt-2">Mã tài liệu không được trùng nhau.</div>
+      } @else if (submitted() && docs().length === 0) {
+        <div class="invalid-msg mt-2">Cần ít nhất một tài liệu.</div>
+      }
+    </section>
+  </div>
+
+  <!-- ============ Cấu hình / trạng thái ============ -->
+  <div class="col-xl-5">
+    <section class="rs-card mb-0 sticky-card">
+      @if (phase() === null) {
+        <div class="rs-card-head">
+          <div>
+            <h2>Cấu hình ký số</h2>
+            <div class="sub">Chọn người ký và chứng thư dùng để ký dữ liệu.</div>
+          </div>
+        </div>
+
+        <app-signer-config [(config)]="signer" [showErrors]="submitted()" />
+
+        <button type="button" class="link-btn small-rs mt-3" (click)="showAdvanced.set(!showAdvanced())">
+          Tuỳ chọn nâng cao
+          <app-icon [name]="showAdvanced() ? 'chevron-down' : 'chevron-right'" [size]="14" />
+        </button>
+        @if (showAdvanced()) {
+          <div class="row g-3 mt-0">
+            <div class="col-sm-6">
+              <label class="form-label" for="signAlg">Thuật toán ký</label>
+              <input id="signAlg" class="form-control" [(ngModel)]="signAlgorithm" placeholder="Mặc định" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="hashAlg">Thuật toán băm</label>
+              <input id="hashAlg" class="form-control" [(ngModel)]="hashAlgorithm" placeholder="Mặc định" />
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="callback">URL callback</label>
+              <input id="callback" class="form-control" [(ngModel)]="urlCallback" placeholder="https://" />
+              <div class="form-text-rs">Hub gọi về địa chỉ này khi có kết quả ký.</div>
+            </div>
+          </div>
+        }
+
+        <div class="rs-card-foot">
+          <button type="button" class="btn btn-default" (click)="reset()">Đặt lại</button>
+          <button type="button" class="btn btn-primary" (click)="submit()">Ký dữ liệu</button>
+        </div>
+      } @else {
+        <div class="rs-card-head">
+          <div>
+            <h2>Trạng thái ký</h2>
+            <div class="sub">
+              @switch (phase()) {
+                @case ('done') { Đã nhận chữ ký cho {{ signatures().length }} tài liệu. }
+                @case ('failed') { Yêu cầu ký không thành công. }
+                @default { Đang xử lý yêu cầu ký, vui lòng không đóng trang. }
+              }
+            </div>
+          </div>
+        </div>
+
+        <app-sign-progress [phase]="phase()!" [failedAt]="failedAt()" [message]="message()" />
+
+        <div class="divider"></div>
+
+        <dl class="dl summary">
+          <dt>Số tài liệu</dt>
+          <dd>{{ docs().length }}</dd>
+          <dt>Nhà cung cấp</dt>
+          <dd>{{ caLabel() }}</dd>
+          <dt>Người ký</dt>
+          <dd>{{ signer().user_id }}</dd>
+          <dt>Số serial</dt>
+          <dd class="code">{{ signer().serial_number }}</dd>
+          @if (transactionId()) {
+            <dt>Mã giao dịch</dt>
+            <dd class="code">{{ transactionId() }}</dd>
+          }
+        </dl>
+
+        @if (phase() === 'done') {
+          <div class="divider"></div>
+          <div class="section-title">Chữ ký trả về</div>
+          <div class="table-wrap">
+            <table class="table-rs sig-table">
+              <thead>
+                <tr>
+                  <th>Mã tài liệu</th>
+                  <th>Giá trị chữ ký</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of signatures(); track s.doc_id) {
+                  <tr>
+                    <td class="strong text-nowrap">{{ s.doc_id }}</td>
+                    <td><div class="code sig-value" [title]="s.signature_value">{{ s.signature_value }}</div></td>
+                    <td class="actions">
+                      <button type="button" class="icon-btn sm" (click)="copy(s.signature_value)" aria-label="Sao chép"><app-icon name="copy" [size]="15" /></button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (phase() === 'waiting' && !polling()) {
+          <div class="notice mt-3"><app-icon name="clock" [size]="16" /> Chưa có kết quả sau 2 phút. Bạn có thể kiểm tra lại trạng thái.</div>
+        }
+
+        <div class="rs-card-foot">
+          @switch (phase()) {
+            @case ('done') {
+              <button type="button" class="btn btn-primary" (click)="reset()">Ký dữ liệu khác</button>
+            }
+            @case ('failed') {
+              <button type="button" class="btn btn-default" (click)="reset()">Đặt lại</button>
+              <button type="button" class="btn btn-primary" (click)="backToEdit()">Sửa và ký lại</button>
+            }
+            @default {
+              @if (phase() === 'waiting' && !polling()) {
+                <button type="button" class="btn btn-primary" (click)="startPolling()">Kiểm tra trạng thái</button>
+              } @else {
+                <button type="button" class="btn btn-primary" disabled>Đang chờ kết quả…</button>
+              }
+            }
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

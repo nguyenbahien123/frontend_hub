@@ -1,0 +1,291 @@
+<app-breadcrumb [items]="[{ label: 'Quản trị' }, { label: 'Người dùng' }]" />
+
+<section class="rs-card">
+  <div class="rs-card-head">
+    <div>
+      <h1>Danh sách người dùng</h1>
+      <div class="sub">{{ result().totalElements }} tài khoản · Bấm tiêu đề cột để sắp xếp.</div>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" [size]="16" /> Tạo tài khoản</button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="table-rs">
+      <thead>
+        <tr>
+          <th style="width: 64px">STT</th>
+          <th class="sortable" [class.sorted]="sort() === 'login'" (click)="sortBy('login')">
+            Tên đăng nhập<app-icon class="sort-ic" [name]="sortIcon('login')" [size]="13" />
+          </th>
+          <th class="sortable" [class.sorted]="sort() === 'lastName'" (click)="sortBy('lastName')">
+            Họ và tên<app-icon class="sort-ic" [name]="sortIcon('lastName')" [size]="13" />
+          </th>
+          <th class="sortable" [class.sorted]="sort() === 'email'" (click)="sortBy('email')">
+            Email<app-icon class="sort-ic" [name]="sortIcon('email')" [size]="13" />
+          </th>
+          <th>Quyền</th>
+          <th class="sortable" [class.sorted]="sort() === 'activated'" (click)="sortBy('activated')">
+            Trạng thái<app-icon class="sort-ic" [name]="sortIcon('activated')" [size]="13" />
+          </th>
+          <th class="sortable" [class.sorted]="sort() === 'createdDate'" (click)="sortBy('createdDate')">
+            Ngày tạo<app-icon class="sort-ic" [name]="sortIcon('createdDate')" [size]="13" />
+          </th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of result().content; track u.id; let i = $index) {
+          <tr>
+            <td class="text-muted-rs">{{ (page() - 1) * size() + i + 1 }}</td>
+            <td>
+              <button type="button" class="link-btn name-link" (click)="view(u)">{{ u.login }}</button>
+              @if (u.login === me()) {
+                <span class="tag ms-1">Bạn</span>
+              }
+            </td>
+            <td class="strong text-nowrap">{{ fullName(u) || '—' }}</td>
+            <td class="ellipsis">{{ u.email }}</td>
+            <td>
+              <div class="d-flex gap-1 flex-wrap">
+                @for (r of u.authorities; track r) {
+                  <span class="tag" [class.admin]="r === 'ROLE_ADMIN'">{{ roleLabel[r] }}</span>
+                }
+              </div>
+            </td>
+            <td>
+              <span class="st" [class.ok]="u.activated" [class.fail]="!u.activated">{{ u.activated ? 'Đang hoạt động' : 'Vô hiệu hoá' }}</span>
+            </td>
+            <td class="text-nowrap">{{ u.createdDate | date: 'dd/MM/yyyy' }}</td>
+            <td class="actions">
+              <app-dropdown>
+                <button trigger type="button" class="icon-btn sm" aria-label="Thao tác"><app-icon name="more" [size]="16" /></button>
+                <div menu>
+                  <button type="button" class="dd-item" (click)="view(u)"><app-icon name="eye" [size]="16" /> Xem chi tiết</button>
+                  <button type="button" class="dd-item" (click)="openEdit(u)"><app-icon name="edit" [size]="16" /> Chỉnh sửa</button>
+                  @if (u.login !== me()) {
+                    @if (u.activated) {
+                      <button type="button" class="dd-item" (click)="deactivating.set(u)"><app-icon name="ban" [size]="16" /> Vô hiệu hoá</button>
+                    } @else {
+                      <button type="button" class="dd-item" (click)="setActivated(u, true)"><app-icon name="check-circle" [size]="16" /> Kích hoạt</button>
+                    }
+                    <div class="dd-sep"></div>
+                    <button type="button" class="dd-item danger" (click)="deleting.set(u)"><app-icon name="trash" [size]="16" /> Xoá tài khoản</button>
+                  }
+                </div>
+              </app-dropdown>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="empty-state">Chưa có tài khoản nào.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <app-pager [total]="result().totalElements" [(page)]="page" [(size)]="size" />
+</section>
+
+<!-- ============ Xem chi tiết ============ -->
+@if (viewing(); as u) {
+  <app-modal title="Thông tin tài khoản" size="lg" (closed)="viewing.set(null)">
+    <div class="profile-band">
+      <span class="avatar lg">{{ initials(u) }}</span>
+      <div class="flex-grow-1 min-w-0">
+        <div class="name">{{ fullName(u) || u.login }}</div>
+        <div class="meta">{{ u.login }} · {{ u.email }}</div>
+      </div>
+      <span class="st" [class.ok]="u.activated" [class.fail]="!u.activated">{{ u.activated ? 'Đang hoạt động' : 'Vô hiệu hoá' }}</span>
+    </div>
+
+    <div class="form-section-title">Thông tin đăng nhập</div>
+    <div class="info-grid mb-3">
+      <div class="info">
+        <div class="k">Tên đăng nhập</div>
+        <div class="v">{{ u.login }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Phân quyền</div>
+        <div class="v d-flex gap-1 flex-wrap">
+          @for (r of u.authorities; track r) {
+            <span class="tag" [class.admin]="r === 'ROLE_ADMIN'">{{ roleLabel[r] }}</span>
+          }
+        </div>
+      </div>
+      <div class="info full">
+        <div class="k">API key</div>
+        <div class="secret">
+          <span class="code">{{ showKey() ? u.apiKey : mask(u.apiKey) }}</span>
+          <button type="button" class="icon-btn sm" (click)="showKey.set(!showKey())" [attr.aria-label]="showKey() ? 'Ẩn' : 'Hiện'"><app-icon [name]="showKey() ? 'eye-off' : 'eye'" [size]="15" /></button>
+          <button type="button" class="icon-btn sm" (click)="copyKey(u.apiKey)" aria-label="Sao chép"><app-icon name="copy" [size]="15" /></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section-title">Thông tin cá nhân</div>
+    <div class="info-grid mb-3">
+      <div class="info">
+        <div class="k">Họ và tên đệm</div>
+        <div class="v">{{ u.lastName || '—' }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Tên</div>
+        <div class="v">{{ u.firstName || '—' }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Email</div>
+        <div class="v">{{ u.email }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Ngôn ngữ</div>
+        <div class="v">{{ langLabel[u.langKey] }}</div>
+      </div>
+    </div>
+
+    <div class="form-section-title">Lịch sử</div>
+    <div class="info-grid cols-4">
+      <div class="info">
+        <div class="k">Người tạo</div>
+        <div class="v">{{ u.createdBy }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Ngày tạo</div>
+        <div class="v">{{ u.createdDate | date: 'dd/MM/yyyy HH:mm' }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Người cập nhật</div>
+        <div class="v">{{ u.lastModifiedBy }}</div>
+      </div>
+      <div class="info">
+        <div class="k">Ngày cập nhật</div>
+        <div class="v">{{ u.lastModifiedDate | date: 'dd/MM/yyyy HH:mm' }}</div>
+      </div>
+    </div>
+
+    <div footer>
+      <button type="button" class="btn btn-default" (click)="viewing.set(null)">Đóng</button>
+    </div>
+  </app-modal>
+}
+
+<!-- ============ Tạo / sửa ============ -->
+@if (form(); as f) {
+  <app-modal [title]="f.id === null ? 'Tạo tài khoản mới' : 'Chỉnh sửa tài khoản'" size="lg" (closed)="form.set(null)">
+    <form (ngSubmit)="save()" novalidate id="user-form">
+      @let e = submitted() ? errors(f) : noErrors;
+
+      <div class="form-section-title">Thông tin đăng nhập</div>
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <label class="form-label" for="f-login">Tên đăng nhập <span class="req">*</span></label>
+          <input id="f-login" name="login" class="form-control" [class.is-invalid]="e['login']" [(ngModel)]="f.login" [disabled]="f.id !== null" placeholder="vd: easyinvoice_api" autocomplete="off" />
+          @if (e['login']) {
+            <div class="invalid-msg">{{ e['login'] }}</div>
+          }
+        </div>
+        @if (f.id === null) {
+          <div class="col-md-6">
+            <label class="form-label" for="f-pwd">Mật khẩu <span class="req">*</span></label>
+            <div class="input-icon">
+              <input id="f-pwd" name="password" class="form-control" [type]="showPwd() ? 'text' : 'password'" [class.is-invalid]="e['password']" [(ngModel)]="f.password" placeholder="Từ 4 đến 100 ký tự" autocomplete="new-password" />
+              <button type="button" class="icon-btn sm suffix" (click)="showPwd.set(!showPwd())" [attr.aria-label]="showPwd() ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'">
+                <app-icon [name]="showPwd() ? 'eye-off' : 'eye'" [size]="16" />
+              </button>
+            </div>
+            @if (e['password']) {
+              <div class="invalid-msg">{{ e['password'] }}</div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="form-section-title">Thông tin cá nhân</div>
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <label class="form-label" for="f-last">Họ và tên đệm</label>
+          <input id="f-last" name="lastName" class="form-control" [class.is-invalid]="e['lastName']" [(ngModel)]="f.lastName" placeholder="Nguyễn Văn" />
+          @if (e['lastName']) {
+            <div class="invalid-msg">{{ e['lastName'] }}</div>
+          }
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="f-first">Tên</label>
+          <input id="f-first" name="firstName" class="form-control" [class.is-invalid]="e['firstName']" [(ngModel)]="f.firstName" placeholder="An" />
+          @if (e['firstName']) {
+            <div class="invalid-msg">{{ e['firstName'] }}</div>
+          }
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="f-email">Email <span class="req">*</span></label>
+          <input id="f-email" name="email" type="email" class="form-control" [class.is-invalid]="e['email']" [(ngModel)]="f.email" placeholder="ten@congty.vn" />
+          @if (e['email']) {
+            <div class="invalid-msg">{{ e['email'] }}</div>
+          }
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="f-lang">Ngôn ngữ</label>
+          <select id="f-lang" name="langKey" class="form-select" [(ngModel)]="f.langKey">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-section-title">Phân quyền</div>
+      <div class="d-flex gap-2 flex-wrap mb-1">
+        @for (r of authorities; track r) {
+          <label class="choice" [class.on]="f.authorities.includes(r)">
+            <input class="form-check-input mt-1" type="checkbox" [checked]="f.authorities.includes(r)" (change)="toggleRole(f, r)" [disabled]="f.id !== null && f.login === me() && r === 'ROLE_ADMIN'" />
+            <span>
+              <span class="t d-block">{{ roleLabel[r] }}</span>
+              <span class="d d-block">{{ r === 'ROLE_ADMIN' ? 'Quản lý người dùng và toàn bộ chức năng' : 'Đăng nhập và gọi API ký số' }}</span>
+            </span>
+          </label>
+        }
+      </div>
+      @if (e['authorities']) {
+        <div class="invalid-msg">{{ e['authorities'] }}</div>
+      }
+
+      @if (f.login !== me()) {
+        <div class="switch-row mt-3">
+          <div>
+            <div class="t">Kích hoạt tài khoản</div>
+            <div class="d">Tài khoản bị vô hiệu hoá không thể đăng nhập hoặc gọi API.</div>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" name="activated" [(ngModel)]="f.activated" aria-label="Kích hoạt" />
+          </div>
+        </div>
+      }
+    </form>
+
+    <div footer>
+      <button type="button" class="btn btn-default" (click)="form.set(null)">Huỷ</button>
+      <button type="submit" form="user-form" class="btn btn-primary">{{ f.id === null ? 'Tạo tài khoản' : 'Lưu thay đổi' }}</button>
+    </div>
+  </app-modal>
+}
+
+<!-- ============ Vô hiệu hoá ============ -->
+@if (deactivating(); as u) {
+  <app-modal title="Vô hiệu hoá tài khoản" icon="warning" [danger]="true" size="sm" (closed)="deactivating.set(null)">
+    <p class="m-0 text-muted-rs">Bạn có chắc chắn muốn vô hiệu hoá tài khoản <b class="text-heading-rs">{{ u.login }}</b> không?</p>
+    <div footer>
+      <button type="button" class="btn btn-default" (click)="deactivating.set(null)">Huỷ</button>
+      <button type="button" class="btn btn-danger-soft" (click)="confirmDeactivate()">Vô hiệu hoá</button>
+    </div>
+  </app-modal>
+}
+
+<!-- ============ Xoá ============ -->
+@if (deleting(); as u) {
+  <app-modal title="Xoá tài khoản" icon="warning" [danger]="true" size="sm" (closed)="deleting.set(null)">
+    <p class="m-0 text-muted-rs">Bạn có chắc chắn muốn xoá tài khoản <b class="text-heading-rs">{{ u.login }}</b> không? Tài khoản sẽ bị xoá vĩnh viễn.</p>
+    <div footer>
+      <button type="button" class="btn btn-default" (click)="deleting.set(null)">Huỷ</button>
+      <button type="button" class="btn btn-danger-soft" (click)="confirmDelete()">Xoá</button>
+    </div>
+  </app-modal>
+}

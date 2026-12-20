@@ -1,0 +1,76 @@
+<div class="shell" [class.collapsed]="collapsed()">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/">
+      <span class="brand-mark"><app-icon name="pen" [size]="17" /></span>
+      <span class="brand-text">RemoteSigning<span>Hub</span></span>
+    </a>
+
+    <nav class="nav">
+      @for (item of menu(); track item.label) {
+        @if (item.children) {
+          <button
+            type="button"
+            class="nav-link"
+            [class.open]="isOpen(item)"
+            [class.parent-active]="groupActive(item)"
+            (click)="toggleGroup(item)"
+          >
+            <app-icon class="nav-icon" [name]="item.icon" />
+            <span class="nav-label">{{ item.label }}</span>
+            <app-icon class="chev" name="chevron-down" [size]="16" />
+            <span class="nav-tip">{{ item.label }}</span>
+          </button>
+          @if (isOpen(item)) {
+            <div class="subnav">
+              @for (c of item.children; track c.link) {
+                <a class="sub-link" [routerLink]="c.link" routerLinkActive="active">{{ c.label }}</a>
+              }
+            </div>
+          }
+        } @else {
+          <a class="nav-link" [routerLink]="item.link" routerLinkActive="active">
+            <app-icon class="nav-icon" [name]="item.icon" />
+            <span class="nav-label">{{ item.label }}</span>
+            <span class="nav-tip">{{ item.label }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="sidebar-foot">RemoteSigningHub · bản thiết kế, dữ liệu giả</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="icon-btn" (click)="toggleSidebar()" aria-label="Thu gọn menu">
+        <app-icon name="menu" />
+      </button>
+      <div class="flex-grow-1"></div>
+
+      <app-dropdown [minWidth]="240">
+        <div trigger class="user-chip">
+          <span class="avatar">{{ avatar() }}</span>
+          <span class="meta d-none d-md-flex">
+            {{ displayName() }}
+            <small>{{ roleLabel() }}</small>
+          </span>
+          <app-icon name="chevron-down" [size]="16" class="text-muted-rs" />
+        </div>
+        <div menu>
+          <div class="dd-head">
+            <div class="name">{{ displayName() }}</div>
+            <div class="meta">{{ user()?.login }} · {{ user()?.email }}</div>
+          </div>
+          <a class="dd-item" routerLink="/account/settings"><app-icon name="user" [size]="16" /> Thông tin cá nhân</a>
+          <a class="dd-item" routerLink="/account/password"><app-icon name="lock" [size]="16" /> Đổi mật khẩu</a>
+          <div class="dd-sep"></div>
+          <button type="button" class="dd-item danger" (click)="auth.logout()"><app-icon name="logout" [size]="16" /> Đăng xuất</button>
+        </div>
+      </app-dropdown>
+    </header>
+
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

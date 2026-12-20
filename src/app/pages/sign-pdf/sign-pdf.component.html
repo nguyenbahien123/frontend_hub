@@ -1,0 +1,205 @@
+<app-breadcrumb [items]="[{ label: 'Ký số' }, { label: 'Ký tài liệu PDF' }]" />
+
+<div class="row g-4 align-items-start">
+  <!-- ============ Tài liệu ============ -->
+  <div class="col-xl-7">
+    <section class="rs-card mb-0">
+      <div class="rs-card-head">
+        <div>
+          <h1>Tài liệu ký số PDF</h1>
+          <div class="sub">Tải lên tài liệu cần ký. Chỉ hỗ trợ tệp PDF, tối đa {{ maxSize }}.</div>
+        </div>
+      </div>
+
+      @if (!file()) {
+        <label
+          class="dropzone"
+          [class.over]="dragOver()"
+          [class.invalid]="submitted() && !file()"
+          (dragover)="$event.preventDefault(); dragOver.set(true)"
+          (dragleave)="dragOver.set(false)"
+          (drop)="onDrop($event)"
+        >
+          <input type="file" accept="application/pdf,.pdf" class="d-none" (change)="onPick($event)" />
+          <span class="dz-icon"><app-icon name="upload" [size]="20" /></span>
+          <span class="dz-title">Kéo thả tệp PDF vào đây</span>
+          <span class="dz-sub">hoặc</span>
+          <span class="btn btn-default btn-sm">Chọn tệp từ máy</span>
+        </label>
+        @if (fileError()) {
+          <div class="invalid-msg">{{ fileError() }}</div>
+        } @else if (submitted() && !file()) {
+          <div class="invalid-msg">Vui lòng chọn tài liệu cần ký.</div>
+        }
+      } @else {
+        <div class="file-row">
+          <span class="file-ic"><app-icon name="file" [size]="18" /></span>
+          <div class="flex-grow-1 min-w-0">
+            <div class="name" [title]="file()!.name">{{ file()!.name }}</div>
+            <div class="meta">PDF · {{ fileSize() }}</div>
+          </div>
+          @if (!busy()) {
+            <label class="btn btn-default btn-sm m-0">
+              <input type="file" accept="application/pdf,.pdf" class="d-none" (change)="onPick($event)" />
+              Đổi tệp
+            </label>
+            <button type="button" class="icon-btn sm danger" (click)="removeFile()" aria-label="Bỏ tệp"><app-icon name="trash" [size]="16" /></button>
+          }
+        </div>
+        @if (fileError()) {
+          <div class="invalid-msg">{{ fileError() }}</div>
+        }
+        <div class="preview">
+          <iframe [src]="previewUrl()" title="Xem trước tài liệu"></iframe>
+        </div>
+      }
+
+      <div class="divider"></div>
+
+      <div class="section-title">Thông tin tài liệu</div>
+      <div class="row g-3">
+        <div class="col-md-12">
+          <label class="form-label" for="doc_id">Mã tài liệu <span class="req">*</span></label>
+          <input id="doc_id" class="form-control" [class.is-invalid]="submitted() && !docId.trim()" [(ngModel)]="docId" [disabled]="busy()" placeholder="Mã do hệ thống của bạn đặt, dùng để đối soát" maxlength="100" />
+          @if (submitted() && !docId.trim()) {
+            <div class="invalid-msg">Vui lòng nhập mã tài liệu.</div>
+          }
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="reason">Lý do ký</label>
+          <input id="reason" class="form-control" [(ngModel)]="reason" [disabled]="busy()" placeholder="Ví dụ: Phê duyệt hợp đồng" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="location">Địa điểm ký</label>
+          <input id="location" class="form-control" [(ngModel)]="location" [disabled]="busy()" placeholder="Ví dụ: Hà Nội" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ Cấu hình / trạng thái ============ -->
+  <div class="col-xl-5">
+    <section class="rs-card mb-0 sticky-card">
+      @if (phase() === null) {
+        <div class="rs-card-head">
+          <div>
+            <h2>Cấu hình ký số</h2>
+            <div class="sub">Chọn người ký và chứng thư dùng để ký tài liệu.</div>
+          </div>
+        </div>
+
+        <app-signer-config [(config)]="signer" [showErrors]="submitted()" />
+
+        <div class="divider"></div>
+
+        <div class="switch-row">
+          <div>
+            <div class="t">Hiển thị chữ ký trên tài liệu</div>
+            <div class="d">Tắt để ký ẩn, không vẽ khung chữ ký lên trang.</div>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" [checked]="showPosition()" (change)="showPosition.set(!showPosition())" aria-label="Hiển thị chữ ký" />
+          </div>
+        </div>
+        @if (showPosition()) {
+          <div class="pos-grid mt-3">
+            <div>
+              <label class="form-label" for="pos-page">Trang</label>
+              <input id="pos-page" type="number" min="1" class="form-control" [(ngModel)]="position.page" />
+            </div>
+            <div>
+              <label class="form-label" for="pos-x">X</label>
+              <input id="pos-x" type="number" min="0" class="form-control" [(ngModel)]="position.x" />
+            </div>
+            <div>
+              <label class="form-label" for="pos-y">Y</label>
+              <input id="pos-y" type="number" min="0" class="form-control" [(ngModel)]="position.y" />
+            </div>
+            <div>
+              <label class="form-label" for="pos-w">Rộng</label>
+              <input id="pos-w" type="number" min="1" class="form-control" [(ngModel)]="position.width" />
+            </div>
+            <div>
+              <label class="form-label" for="pos-h">Cao</label>
+              <input id="pos-h" type="number" min="1" class="form-control" [(ngModel)]="position.height" />
+            </div>
+          </div>
+          <div class="form-text-rs">Đơn vị point (1/72 inch), gốc toạ độ ở góc dưới bên trái trang.</div>
+        }
+
+        <button type="button" class="link-btn small-rs mt-3" (click)="showAdvanced.set(!showAdvanced())">
+          Tuỳ chọn nâng cao
+          <app-icon [name]="showAdvanced() ? 'chevron-down' : 'chevron-right'" [size]="14" />
+        </button>
+        @if (showAdvanced()) {
+          <div class="mt-3">
+            <label class="form-label" for="callback">URL callback</label>
+            <input id="callback" class="form-control" [(ngModel)]="urlCallback" placeholder="https://" />
+            <div class="form-text-rs">Hub gọi về địa chỉ này khi có kết quả ký.</div>
+          </div>
+        }
+
+        <div class="rs-card-foot">
+          <button type="button" class="btn btn-default" (click)="reset()">Đặt lại</button>
+          <button type="button" class="btn btn-primary" (click)="submit()">Ký tài liệu</button>
+        </div>
+      } @else {
+        <div class="rs-card-head">
+          <div>
+            <h2>Trạng thái ký</h2>
+            <div class="sub">
+              @switch (phase()) {
+                @case ('done') { Tài liệu đã được ký thành công. }
+                @case ('failed') { Yêu cầu ký không thành công. }
+                @default { Đang xử lý yêu cầu ký, vui lòng không đóng trang. }
+              }
+            </div>
+          </div>
+        </div>
+
+        <app-sign-progress [phase]="phase()!" [failedAt]="failedAt()" [message]="message()" />
+
+        <div class="divider"></div>
+
+        <dl class="dl summary">
+          <dt>Tài liệu</dt>
+          <dd>{{ docId }}</dd>
+          <dt>Nhà cung cấp</dt>
+          <dd>{{ caLabel() }}</dd>
+          <dt>Người ký</dt>
+          <dd>{{ signer().user_id }}</dd>
+          <dt>Số serial</dt>
+          <dd class="code">{{ signer().serial_number }}</dd>
+          @if (transactionId()) {
+            <dt>Mã giao dịch</dt>
+            <dd class="code">{{ transactionId() }}</dd>
+          }
+        </dl>
+
+        @if (phase() === 'waiting' && !polling()) {
+          <div class="notice mt-3"><app-icon name="clock" [size]="16" /> Chưa có kết quả sau 2 phút. Bạn có thể kiểm tra lại trạng thái.</div>
+        }
+
+        <div class="rs-card-foot">
+          @switch (phase()) {
+            @case ('done') {
+              <button type="button" class="btn btn-default" (click)="reset()">Ký tài liệu khác</button>
+              <button type="button" class="btn btn-primary" (click)="download()"><app-icon name="download" [size]="16" /> Tải tệp đã ký</button>
+            }
+            @case ('failed') {
+              <button type="button" class="btn btn-default" (click)="reset()">Đặt lại</button>
+              <button type="button" class="btn btn-primary" (click)="backToEdit()">Sửa và ký lại</button>
+            }
+            @default {
+              @if (phase() === 'waiting' && !polling()) {
+                <button type="button" class="btn btn-primary" (click)="startPolling()">Kiểm tra trạng thái</button>
+              } @else {
+                <button type="button" class="btn btn-primary" disabled>Đang chờ kết quả…</button>
+              }
+            }
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>
